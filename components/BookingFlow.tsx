@@ -101,6 +101,7 @@ export default function BookingFlow({ slug }: { slug: string }) {
 
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
   const [method, setMethod] = useState<"apple_pay" | "card">("apple_pay");
   const [card, setCard] = useState("");
   const [expiry, setExpiry] = useState("");
@@ -159,13 +160,14 @@ export default function BookingFlow({ slug }: { slug: string }) {
 
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const nameOk = name.trim().length > 1;
+  const phoneOk = /^\+?[\d\s().-]{6,24}$/.test(phone.trim()) && phone.replace(/\D/g, "").length >= 6;
   const cardOk =
     method === "apple_pay" ||
     (card.replace(/\s/g, "").length >= 12 && expiry.length >= 4 && cvc.length >= 3);
 
   async function pay() {
     setTouched(true);
-    if (!emailOk || !nameOk || !cardOk || holdState.status !== "held") return;
+    if (!emailOk || !nameOk || !phoneOk || !cardOk || holdState.status !== "held") return;
     setPaying(true);
     setPayError(null);
     const payment: Payment =
@@ -177,6 +179,7 @@ export default function BookingFlow({ slug }: { slug: string }) {
         holdId: holdState.hold.id,
         name,
         email,
+        phone: phone.trim(),
         adults,
         children,
         payment,
@@ -488,6 +491,17 @@ export default function BookingFlow({ slug }: { slug: string }) {
             value={name}
             onChange={(e) => setName(e.target.value)}
             error={touched && !nameOk ? "Enter the lead guest's name." : undefined}
+          />
+          <Field
+            label="Phone number"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder="+65 9123 4567"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            hint="Include your country code, so we can reach you on the day."
+            error={touched && !phoneOk ? "Enter a phone number, with country code." : undefined}
           />
         </section>
 

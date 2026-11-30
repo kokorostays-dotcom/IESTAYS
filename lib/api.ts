@@ -38,6 +38,7 @@ export const confirmBooking = (input: {
   holdId: string;
   name: string;
   email: string;
+  phone: string;
   adults: number;
   children: number;
   payment: Payment;

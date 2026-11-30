@@ -13,6 +13,9 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 export const isDate = (v: unknown): v is string => typeof v === "string" && DATE.test(v);
 export const isEmail = (v: unknown): v is string =>
   typeof v === "string" && v.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+/** Loose on format (guests come from every country), strict on length and digits. */
+export const isPhone = (v: unknown): v is string =>
+  typeof v === "string" && /^\+?[\d\s().-]{6,24}$/.test(v.trim()) && v.replace(/\D/g, "").length >= 6;
 export const text = (v: unknown, max: number): string | null =>
   typeof v === "string" && v.trim().length > 0 && v.trim().length <= max ? v.trim() : null;
 
@@ -26,6 +29,7 @@ type Row = {
   total: number;
   name: string;
   email: string;
+  phone: string | null;
   created_at: Date;
   cancelled_at: Date | null;
 };
@@ -40,6 +44,7 @@ const toBooking = (r: Row): Booking => ({
   total: r.total,
   name: r.name,
   email: r.email,
+  phone: r.phone ?? "",
   createdAt: r.created_at.getTime(),
 });
 
@@ -135,16 +140,27 @@ function takePayment(payment: { method: string; last4?: string }) {
   }
 }
 
+// The phone column was added after launch. Adding it here means an existing
+// database needs no manual step; it runs once per server process.
+let phoneColumn: Promise<unknown> | null = null;
+const withPhoneColumn = () =>
+  (phoneColumn ??= db()`alter table bookings add column if not exists phone text not null default ''`
+    .catch((e) => {
+      phoneColumn = null;
+      throw e;
+    }));
+
 export function confirmBooking(input: {
   holdId: string;
   client: string;
   name: string;
   email: string;
+  phone: string;
   adults: number;
   children: number;
   payment: { method: string; last4?: string };
 }): Promise<Booking> {
-  return transaction(async (tx) => {
+  return withPhoneColumn().then(() => transaction(async (tx) => {
     const [hold] = await tx<{ slug: string; check_in: string; check_out: string }[]>`
       select slug, check_in, check_out from holds
       where id = ${input.holdId} and client = ${input.client} and expires_at > now()`;
@@ -166,13 +182,13 @@ export function confirmBooking(input: {
 
     const ref = `KKR-${randomBytes(4).toString("hex").toUpperCase().slice(0, 6)}`;
     const [row] = await tx<Row[]>`
-      insert into bookings (ref, slug, check_in, check_out, adults, children, total, name, email)
+      insert into bookings (ref, slug, check_in, check_out, adults, children, total, name, email, phone)
       values (${ref}, ${hold.slug}, ${hold.check_in}, ${hold.check_out}, ${input.adults},
-        ${input.children}, ${q.total}, ${input.name}, ${input.email.toLowerCase()})
+        ${input.children}, ${q.total}, ${input.name}, ${input.email.toLowerCase()}, ${input.phone})
       returning *`;
     await tx`delete from holds where id = ${input.holdId}`;
     return toBooking(row);
-  });
+  }));
 }
 
 /** Everything a signed-in guest, a staff member, or both may see. */

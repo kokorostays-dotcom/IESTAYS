@@ -43,6 +43,7 @@ export type AdminBooking = {
   guests: number;
   name: string;
   email: string;
+  phone: string;
   channel: Channel;
   total: number;
   tax: number;
@@ -81,6 +82,7 @@ function fromChannels(p: Property, today: string): AdminBooking[] {
       guests,
       name,
       email: `${name.toLowerCase().replace(/[^a-z]+/g, ".")}@example.com`,
+      phone: "",
       channel,
       total: q.total,
       tax: q.tax,
@@ -113,6 +115,7 @@ function fromDirect(state: State): AdminBooking[] {
         guests,
         name: b.name,
         email: b.email,
+        phone: b.phone,
         channel: "Direct" as Channel,
         total: b.total,
         tax: q?.tax ?? 0,

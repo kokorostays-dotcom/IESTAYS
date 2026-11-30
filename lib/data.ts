@@ -273,3 +273,6 @@ export const CHECK_IN_TIME = "15:00";
 export const CHECK_OUT_TIME = "11:00";
 export const SUPPORT_PHONE = "+81 75 000 0000"; // placeholder
 export const SUPPORT_EMAIL = "hello@kokoro.co";
+
+/** The legal operator, shown at the top and bottom of the site. */
+export const COMPANY = { name: "Conservation Dwelling Pte. Ltd.", uen: "201212233C" };

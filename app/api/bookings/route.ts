@@ -1,5 +1,5 @@
 import { clientId, sendEmail, startGuestSession } from "@/lib/server/auth";
-import { confirmBooking, isEmail, text } from "@/lib/server/bookings";
+import { confirmBooking, isEmail, isPhone, text } from "@/lib/server/bookings";
 import { need, route } from "@/lib/server/http";
 
 /** Take payment and confirm. The guest is signed in straight away, with no account step. */
@@ -10,6 +10,7 @@ export const POST = route(async (b) => {
     client: await clientId(),
     name: need(text(b.name, 120), "Enter the lead guest's name."),
     email: need(isEmail(b.email) && b.email.trim(), "Enter a valid email address."),
+    phone: need(isPhone(b.phone) && b.phone.trim(), "Enter a phone number we can reach you on."),
     adults: Number(b.adults),
     children: Number(b.children),
     payment: {

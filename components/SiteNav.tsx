@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import Icon from "./Icon";
 import SignIn from "./SignIn";
 import { Logo } from "./ui";
+import { COMPANY } from "@/lib/data";
 import { useAppState } from "@/lib/store";
 
 const links = [
@@ -33,6 +34,9 @@ export default function SiteNav() {
 
   return (
     <>
+      <div className="bg-ink px-5 py-2 text-center text-[12px] tracking-wide text-paper lg:px-10">
+        {COMPANY.name} <span className="opacity-60">· UEN {COMPANY.uen}</span>
+      </div>
       <header className="hidden h-[84px] items-center justify-between border-b border-line bg-paper px-10 lg:flex">
         <Logo />
         <nav aria-label="Main" className="flex items-center gap-8 text-[14px]">

@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 import HeroSearch from "./HeroSearch";
 import InstallApp from "./InstallApp";
 import { Logo, Photo, SaveButton } from "./ui";
-import { heroOf, properties, SUPPORT_EMAIL, type Property } from "@/lib/data";
+import { COMPANY, heroOf, properties, SUPPORT_EMAIL, type Property } from "@/lib/data";
 import { yen } from "@/lib/dates";
 
 // The machiya loop from ie.house. Swap for a 4K master when one exists
@@ -90,7 +90,7 @@ export default function SiteHome() {
   return (
     <main>
       {/* Hero: quiet, centred, film behind */}
-      <section className="relative flex h-[calc(100dvh-84px)] min-h-[520px] items-center justify-center bg-[#221b16] text-white">
+      <section className="relative flex h-[calc(100dvh-118px)] min-h-[520px] items-center justify-center bg-[#221b16] text-white">
         <div className="absolute inset-0 overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={POSTER} alt="" className="absolute inset-0 size-full object-cover" />
@@ -169,6 +169,9 @@ export default function SiteHome() {
               </a>
             </div>
           </div>
+        </div>
+        <div className="mx-auto max-w-[1440px] border-t border-line px-10 py-6 text-[13px] text-muted">
+          &copy; 2026 {COMPANY.name} (UEN {COMPANY.uen}). All rights reserved.
         </div>
       </footer>
     </main>

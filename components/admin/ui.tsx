@@ -174,6 +174,7 @@ export function BookingDrawer({
             {rows([
               ["Name", b.name],
               ["Email", <span key="e" className="[overflow-wrap:anywhere]">{b.email}</span>],
+              ["Phone", b.phone ? <a key="p" href={`tel:${b.phone.replace(/[^\d+]/g, "")}`} className="underline">{b.phone}</a> : "Via channel"],
               ["Online check-in", b.checkedInOnline ? "Completed" : "Not yet"],
               ["Door code", status === "Cancelled" ? "Revoked" : doorCode(b.ref)],
             ])}

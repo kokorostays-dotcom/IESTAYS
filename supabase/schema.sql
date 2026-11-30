@@ -20,9 +20,12 @@ create table if not exists bookings (
   total integer not null,
   name text not null,
   email text not null,
+  phone text not null default '',
   created_at timestamptz not null default now(),
   cancelled_at timestamptz
 );
+-- Added after launch; safe to run again on an existing database.
+alter table bookings add column if not exists phone text not null default '';
 create index if not exists bookings_slug on bookings (slug, check_in);
 create index if not exists bookings_email on bookings (email);
 

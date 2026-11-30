@@ -6,7 +6,7 @@ import { FeatureCard, PropertyCard, RailCard } from "@/components/PropertyCard";
 import { AccountLink } from "@/components/SiteNav";
 import { Logo } from "@/components/ui";
 import { useAppState } from "@/lib/store";
-import { prefectures, properties } from "@/lib/data";
+import { COMPANY, prefectures, properties } from "@/lib/data";
 
 const filters = ["All", ...prefectures] as const;
 
@@ -113,6 +113,11 @@ export default function Discover() {
           )}
         </section>
       )}
+      <p className="px-5 pt-12 pb-4 text-center text-[12px] text-muted">
+        &copy; 2026 {COMPANY.name}
+        <br />
+        UEN {COMPANY.uen}
+      </p>
     </main>
   );
 }

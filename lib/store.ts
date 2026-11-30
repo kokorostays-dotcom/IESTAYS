@@ -18,6 +18,7 @@ export type Booking = {
   total: number;
   name: string;
   email: string;
+  phone: string;
   createdAt: number;
 };
 
