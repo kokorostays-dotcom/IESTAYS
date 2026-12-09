@@ -46,6 +46,21 @@ async function sessionClient(kind: Kind): Promise<SupabaseClient> {
   });
 }
 
+/**
+ * Supabase limits how many emails it sends (very few an hour on its built-in
+ * mailer). Say so plainly instead of a generic failure.
+ */
+function emailError(error: { status?: number; code?: string; message?: string }): Error {
+  const limited =
+    error.status === 429 || /rate_limit/.test(error.code ?? "") || /rate limit/i.test(error.message ?? "");
+  if (!limited) return error as Error;
+  return new HttpError(
+    429,
+    "email_rate_limited",
+    "We've sent a lot of sign-in emails in the last hour. Check your inbox and spam folder for the last link, or try again in a few minutes.",
+  );
+}
+
 const globalForAuth = globalThis as unknown as {
   kokoroAdmin?: SupabaseClient;
   kokoroPublic?: SupabaseClient;
@@ -124,7 +139,7 @@ export async function sendGuestLink(email: string, origin: string): Promise<stri
     email,
     options: { shouldCreateUser: true, emailRedirectTo: landing },
   });
-  if (error) throw error;
+  if (error) throw emailError(error);
   return null;
 }
 
@@ -157,16 +172,16 @@ export async function sendStaffInvite(email: string, origin: string) {
   const redirectTo = setPasswordUrl(origin);
   const invited = await adminClient().auth.admin.inviteUserByEmail(email, { redirectTo });
   if (!invited.error) return;
-  if (invited.error.code !== "email_exists") throw invited.error;
+  if (invited.error.code !== "email_exists") throw emailError(invited.error);
   const reset = await publicClient().auth.resetPasswordForEmail(email, { redirectTo });
-  if (reset.error) throw reset.error;
+  if (reset.error) throw emailError(reset.error);
 }
 
 export async function sendStaffReset(email: string, origin: string) {
   const { error } = await publicClient().auth.resetPasswordForEmail(email, {
     redirectTo: setPasswordUrl(origin),
   });
-  if (error) throw error;
+  if (error) throw emailError(error);
 }
 
 /**
