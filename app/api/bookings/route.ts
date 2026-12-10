@@ -21,12 +21,16 @@ export const POST = route(async (b) => {
   // The booking is already confirmed and paid for. If either follow-up fails
   // it must not look like the booking failed; the guest can still sign in by link.
   try {
+    await startGuestSession(booking.email);
+  } catch (e) {
+    console.error(e);
+  }
+  try {
     await sendEmail(
       booking.email,
       `Your stay is confirmed (${booking.ref})`,
       `Booking ${booking.ref}: ${booking.checkIn} to ${booking.checkOut}.`,
     );
-    await startGuestSession(booking.email);
   } catch (e) {
     console.error(e);
   }

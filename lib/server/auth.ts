@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 import { findStaff } from "./bookings";
 import { db } from "./db";
 import { HttpError, notConnected } from "./errors";
+import { mailConfigured, sendMail } from "./mail";
 
 // Sign-in is Supabase Auth. Guests and staff are the same kind of Supabase
 // user; what makes someone staff is a row in the staff table. The two sessions
@@ -115,12 +116,26 @@ async function guestToken(email: string) {
   if (created.error && created.error.code !== "email_exists") throw created.error;
   const link = await admin.generateLink({ type: "magiclink", email });
   if (link.error) throw link.error;
-  return { hash: link.data.properties.hashed_token, type: link.data.properties.verification_type };
+  return {
+    hash: link.data.properties.hashed_token,
+    type: link.data.properties.verification_type,
+    code: link.data.properties.email_otp,
+  };
 }
 
 /** Signs this browser in from a one-time token. False if it is used up or expired. */
 export async function verifyGuestToken(hash: string, type: string): Promise<boolean> {
   const { error } = await (await sessionClient("guest")).auth.verifyOtp({ token_hash: hash, type });
+  return !error;
+}
+
+/** Signs this browser in from the code in the sign-in email. False if wrong or expired. */
+export async function verifyGuestCode(email: string, code: string): Promise<boolean> {
+  const { error } = await (await sessionClient("guest")).auth.verifyOtp({
+    email,
+    token: code,
+    type: "email",
+  });
   return !error;
 }
 
@@ -138,24 +153,72 @@ export async function startGuestSession(email: string) {
   }
 }
 
+const SIGN_IN_SUBJECT = "Your Kokoro sign-in link";
+
+/** Refuses a second sign-in email to the same address within RESEND_SECONDS. */
+async function assertCanResend(email: string) {
+  const [last] = await db()<{ wait: number }[]>`
+    select ceil(extract(epoch from created_at + make_interval(secs => ${RESEND_SECONDS}) - now()))::int as wait
+    from outbox where recipient = ${email} and subject = ${SIGN_IN_SUBJECT}
+    order by id desc limit 1`;
+  if (last && last.wait > 0) {
+    throw new HttpError(
+      429,
+      "email_wait",
+      `We've just sent you a link. You can ask for another in ${last.wait} seconds.`,
+      last.wait,
+    );
+  }
+}
+
 /**
- * Sends the guest a sign-in link. In production Supabase emails it. In
- * development the link is returned instead, so it can be shown on screen
- * without an email provider.
+ * Sends the guest a sign-in email with a link and a 6-digit code. With SMTP
+ * set up the app sends it itself, so the link works on any device and only the
+ * one-minute wait applies. Without it, Supabase's own mailer sends a link.
+ * In development the link is returned instead of emailed.
  */
 export async function sendGuestLink(email: string, origin: string): Promise<string | null> {
+  await assertCanResend(email);
   const landing = `${origin}/api/auth/verify`;
-  if (isDev) {
+  if (isDev || mailConfigured()) {
     const token = await guestToken(email);
-    return `${landing}?token_hash=${token.hash}&type=${token.type}`;
+    const link = `${landing}?token_hash=${encodeURIComponent(token.hash)}&type=${token.type}`;
+    if (isDev && !mailConfigured()) return link;
+    await sendMail(
+      email,
+      SIGN_IN_SUBJECT,
+      [
+        "Tap the link below to sign in to your stay. It works once and expires in an hour.",
+        "",
+        link,
+        "",
+        `Or enter this code on the sign-in screen: ${token.code}`,
+        "",
+        "If you didn't ask to sign in, you can ignore this email.",
+      ].join("\n"),
+      signInHtml(link, token.code),
+    );
+  } else {
+    const { error } = await (await sessionClient("guest")).auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: true, emailRedirectTo: landing },
+    });
+    if (error) throw emailError(error);
   }
-  const { error } = await (await sessionClient("guest")).auth.signInWithOtp({
-    email,
-    options: { shouldCreateUser: true, emailRedirectTo: landing },
-  });
-  if (error) throw emailError(error);
+  await db()`insert into outbox (recipient, subject, body) values (${email}, ${SIGN_IN_SUBJECT}, ${"Sign-in email sent."})`;
   return null;
 }
+
+const signInHtml = (link: string, code: string) => `<!doctype html>
+<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:440px;margin:0 auto;padding:32px 24px;color:#2b241f">
+  <p style="font-size:13px;letter-spacing:.3em;margin:0 0 28px">KOKORO</p>
+  <h1 style="font-size:22px;font-weight:500;margin:0 0 12px">Sign in to your stay</h1>
+  <p style="font-size:15px;line-height:1.5;margin:0 0 24px">Tap the button to sign in. It works once and expires in an hour.</p>
+  <a href="${link}" style="display:inline-block;background:#5a4636;color:#fff;text-decoration:none;padding:14px 28px;border-radius:12px;font-size:15px">Sign in</a>
+  <p style="font-size:15px;line-height:1.5;margin:28px 0 8px">Or enter this code on the sign-in screen:</p>
+  <p style="font-size:30px;letter-spacing:.25em;font-weight:600;margin:0 0 28px">${code}</p>
+  <p style="font-size:13px;color:#8a7f76;margin:0">If you didn't ask to sign in, you can ignore this email.</p>
+</div>`;
 
 /* ---------- Staff ---------- */
 
@@ -233,10 +296,10 @@ export async function clientId(): Promise<string> {
 }
 
 /**
- * Stand-in for booking emails (confirmations, cancellations): stores the
- * message. Supabase only sends sign-in emails, so swap this for a real email
- * provider.
+ * Booking emails (confirmations, cancellations): kept in the outbox table,
+ * and sent from the business mailbox once SMTP is set up.
  */
 export async function sendEmail(recipient: string, subject: string, body: string) {
   await db()`insert into outbox (recipient, subject, body) values (${recipient}, ${subject}, ${body})`;
+  if (mailConfigured()) await sendMail(recipient, subject, body);
 }

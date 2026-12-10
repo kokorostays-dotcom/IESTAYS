@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button, Empty, Field } from "./ui";
-import { ApiError, requestLink } from "@/lib/store";
+import { ApiError, requestLink, verifyCode } from "@/lib/store";
 
 /** Seconds a guest waits before asking for another link to the same email. */
 const RESEND_SECONDS = 60;
@@ -24,7 +25,16 @@ function useWait(email: string) {
   return { left, restart: () => setNow(Date.now()) };
 }
 
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+/** True when an old or used link sent the guest back here. */
+const useExpiredLink = () =>
+  useSyncExternalStore(
+    () => () => {},
+    () => new URLSearchParams(window.location.search).has("expired"),
+    () => false,
+  );
+
+const clock = (s: number) =>
+  `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 /** Passwordless login: the guest's booking email gets a one-time sign-in link. */
 export default function SignIn() {
@@ -36,6 +46,29 @@ export default function SignIn() {
   const [error, setError] = useState(false);
   const clean = email.trim().toLowerCase();
   const wait = useWait(clean);
+  const expiredLink = useExpiredLink();
+  const router = useRouter();
+  const [code, setCode] = useState("");
+  const [withCode, setWithCode] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [codeError, setCodeError] = useState<string | null>(null);
+
+  async function confirmCode() {
+    const digits = code.replace(/\D/g, "");
+    if (digits.length < 6)
+      return setCodeError("Enter the 6-digit code from the email.");
+    setChecking(true);
+    setCodeError(null);
+    try {
+      await verifyCode(clean, digits);
+      router.push("/stays");
+    } catch (err) {
+      setCodeError(
+        err instanceof Error ? err.message : "That code didn't work.",
+      );
+      setChecking(false);
+    }
+  }
 
   async function send() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return setError(true);
@@ -43,14 +76,18 @@ export default function SignIn() {
     setBusy(true);
     setFailed(null);
     try {
-      setDevLink((await requestLink(clean)).devLink);
+      const sent = await requestLink(clean);
+      setDevLink(sent.devLink);
+      setWithCode(sent.withCode);
       readyAt.set(clean, Date.now() + RESEND_SECONDS * 1000);
       setSent(true);
     } catch (err) {
       if (err instanceof ApiError && err.retryAfter) {
         readyAt.set(clean, Date.now() + err.retryAfter * 1000);
       }
-      setFailed(err instanceof Error ? err.message : "We couldn't send the link.");
+      setFailed(
+        err instanceof Error ? err.message : "We couldn't send the link.",
+      );
     } finally {
       wait.restart();
       setBusy(false);
@@ -62,9 +99,36 @@ export default function SignIn() {
       <Empty
         icon="mail"
         title="Check your inbox"
-        body={`If ${clean} has a booking with us, a sign-in link is on its way. It can take a minute to arrive, so check your spam folder too. The link works once.`}
+        body={`If ${clean} has a booking with us, ${withCode ? "an email with a sign-in link and a 6-digit code" : "a sign-in link"} is on its way. It can take a minute to arrive, so check your spam folder too.`}
         action={
           <div className="space-y-3">
+            {withCode && (
+              <form
+                noValidate
+                className="space-y-3 pb-3 text-left"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void confirmCode();
+                }}
+              >
+                <Field
+                  label="Code from the email"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  placeholder="123456"
+                  maxLength={10}
+                  value={code}
+                  onChange={(e) => {
+                    setCode(e.target.value);
+                    setCodeError(null);
+                  }}
+                  error={codeError ?? undefined}
+                />
+                <Button type="submit" disabled={checking}>
+                  {checking ? "Signing in…" : "Sign in"}
+                </Button>
+              </form>
+            )}
             {devLink && (
               <a
                 href={devLink}
@@ -78,7 +142,11 @@ export default function SignIn() {
                 {failed}
               </p>
             )}
-            <Button variant="secondary" disabled={busy || wait.left > 0} onClick={send}>
+            <Button
+              variant="secondary"
+              disabled={busy || wait.left > 0}
+              onClick={send}
+            >
               {busy
                 ? "Sending…"
                 : wait.left > 0
@@ -111,9 +179,19 @@ export default function SignIn() {
     >
       <h1 className="font-serif text-[34px] leading-tight">Log in</h1>
       <p className="mt-2 text-[14px] leading-relaxed text-muted">
-        Enter the email you booked with and we&rsquo;ll send a secure sign-in link. No password
-        to remember.
+        Enter the email you booked with and we&rsquo;ll send a secure sign-in
+        link. No password to remember.
       </p>
+      {expiredLink && (
+        <p
+          role="status"
+          className="mt-5 rounded-2xl bg-brand-soft px-4 py-3 text-[14px] leading-relaxed"
+        >
+          That sign-in link has expired or was already used. Each new email
+          replaces the last one, so use the latest email, or send yourself a new
+          link below.
+        </p>
+      )}
       <div className="mt-6 space-y-4">
         <Field
           label="Email"
@@ -143,7 +221,8 @@ export default function SignIn() {
         </Button>
       </div>
       <p className="mt-8 text-center text-[13px] text-muted">
-        Booked on Agoda, Trip.com or another site? Use the email on that booking.
+        Booked on Agoda, Trip.com or another site? Use the email on that
+        booking.
       </p>
     </form>
   );

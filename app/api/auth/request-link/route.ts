@@ -1,4 +1,5 @@
 import { sendGuestLink } from "@/lib/server/auth";
+import { mailConfigured } from "@/lib/server/mail";
 import { hasBooking, isEmail } from "@/lib/server/bookings";
 import { need, route } from "@/lib/server/http";
 
@@ -11,5 +12,6 @@ export const POST = route(async (b, req) => {
   const devLink = (await hasBooking(email))
     ? await sendGuestLink(email, new URL(req.url).origin)
     : null;
-  return { ok: true, devLink };
+  // Only the app's own email carries a code; Supabase's fallback email has just the link.
+  return { ok: true, devLink, withCode: mailConfigured() };
 });
