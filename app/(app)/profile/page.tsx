@@ -55,7 +55,7 @@ export default function Profile() {
             <>
               <h2 className="font-serif text-[22px]">Have a booking?</h2>
               <p className="mt-1 mb-4 text-[14px] text-muted">
-                Sign in with the email you booked with. No password needed.
+                Log in with the email you booked with. No password needed.
               </p>
               <Button href="/login">Log in</Button>
             </>

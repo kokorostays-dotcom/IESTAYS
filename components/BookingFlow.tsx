@@ -225,8 +225,8 @@ export default function BookingFlow({ slug }: { slug: string }) {
         <Card className="rise mt-4 flex gap-3.5">
           <Icon name="mail" className="mt-0.5 shrink-0 text-muted" />
           <p className="text-[14px] leading-relaxed">
-            We&rsquo;ve emailed your confirmation and a secure sign-in link to{" "}
-            <span className="font-medium [overflow-wrap:anywhere]">{booking.email}</span>. No password needed.
+            Your confirmation is sent to{" "}
+            <span className="font-medium [overflow-wrap:anywhere]">{booking.email}</span>. To see your stay again later, just log in with this email.
           </p>
         </Card>
 
@@ -481,7 +481,7 @@ export default function BookingFlow({ slug }: { slug: string }) {
             placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            hint="Your confirmation and sign-in link go here."
+            hint="Your confirmation goes here. You also log in with it later."
             error={touched && !emailOk ? "Enter a valid email address." : undefined}
           />
           <Field
