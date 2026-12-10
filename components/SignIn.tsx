@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button, Empty, Field } from "./ui";
-import { ApiError, requestLink, verifyCode } from "@/lib/store";
+import { ApiError, bookingLogin, requestLink, verifyCode } from "@/lib/store";
 
 /** Seconds a guest waits before asking for another link to the same email. */
 const RESEND_SECONDS = 60;
@@ -36,8 +36,14 @@ const useExpiredLink = () =>
 const clock = (s: number) =>
   `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-/** Passwordless login: the guest's booking email gets a one-time sign-in link. */
+/**
+ * Guest log-in. Normally instant with email plus booking reference; a guest
+ * who has lost the reference can have a one-time link emailed instead.
+ */
 export default function SignIn() {
+  const [byEmail, setByEmail] = useState(false);
+  const [ref, setRef] = useState("");
+  const [refError, setRefError] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -67,6 +73,20 @@ export default function SignIn() {
         err instanceof Error ? err.message : "That code didn't work.",
       );
       setChecking(false);
+    }
+  }
+
+  async function logIn() {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return setError(true);
+    if (!ref.trim()) return setRefError("Enter your booking reference.");
+    setBusy(true);
+    setFailed(null);
+    try {
+      await bookingLogin(clean, ref.trim());
+      router.push("/stays");
+    } catch (err) {
+      setFailed(err instanceof Error ? err.message : "We couldn't log you in.");
+      setBusy(false);
     }
   }
 
@@ -174,13 +194,14 @@ export default function SignIn() {
       className="rise px-5 pt-8"
       onSubmit={(e) => {
         e.preventDefault();
-        void send();
+        void (byEmail ? send() : logIn());
       }}
     >
       <h1 className="font-serif text-[34px] leading-tight">Log in</h1>
       <p className="mt-2 text-[14px] leading-relaxed text-muted">
-        Enter the email you booked with and we&rsquo;ll send a secure sign-in
-        link. No password to remember.
+        {byEmail
+          ? "Enter the email you booked with and we\u2019ll send a secure sign-in link."
+          : "Enter the email you booked with and your booking reference. No password needed."}
       </p>
       {expiredLink && (
         <p
@@ -207,17 +228,50 @@ export default function SignIn() {
           }}
           error={error ? "Enter a valid email address." : undefined}
         />
+        {!byEmail && (
+          <Field
+            label="Booking reference"
+            autoCapitalize="characters"
+            autoComplete="off"
+            placeholder="KKR-1A2B3C"
+            value={ref}
+            onChange={(e) => {
+              setRef(e.target.value);
+              setRefError(null);
+              setFailed(null);
+            }}
+            hint="It's on your booking confirmation."
+            error={refError ?? undefined}
+          />
+        )}
         {failed && (
           <p role="alert" className="text-[13px] text-danger">
             {failed}
           </p>
         )}
-        <Button type="submit" disabled={busy || wait.left > 0}>
-          {busy
-            ? "Sending…"
-            : wait.left > 0
-              ? `Send a new link in ${clock(wait.left)}`
-              : "Email me a sign-in link"}
+        {byEmail ? (
+          <Button type="submit" disabled={busy || wait.left > 0}>
+            {busy
+              ? "Sending…"
+              : wait.left > 0
+                ? `Send a new link in ${clock(wait.left)}`
+                : "Email me a sign-in link"}
+          </Button>
+        ) : (
+          <Button type="submit" disabled={busy}>
+            {busy ? "Logging in…" : "Log in"}
+          </Button>
+        )}
+        <Button
+          variant="ghost"
+          onClick={() => {
+            setByEmail(!byEmail);
+            setFailed(null);
+          }}
+        >
+          {byEmail
+            ? "I have my booking reference"
+            : "Lost your reference? Email me a link"}
         </Button>
       </div>
       <p className="mt-8 text-center text-[13px] text-muted">

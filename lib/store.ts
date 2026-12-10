@@ -187,6 +187,12 @@ export async function bookingConfirmed(ref: string) {
 export const requestLink = (email: string) =>
   post<{ devLink: string | null; withCode: boolean }>("/api/auth/request-link", { email });
 
+/** Instant log-in with the booking email and reference; nothing is emailed. */
+export async function bookingLogin(email: string, ref: string) {
+  await post("/api/auth/booking-login", { email, ref });
+  await refresh();
+}
+
 /** Signs in with the code from the sign-in email. */
 export async function verifyCode(email: string, code: string) {
   await post("/api/auth/verify-code", { email, code });
