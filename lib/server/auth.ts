@@ -50,14 +50,28 @@ async function sessionClient(kind: Kind): Promise<SupabaseClient> {
  * Supabase limits how many emails it sends (very few an hour on its built-in
  * mailer). Say so plainly instead of a generic failure.
  */
+/** How long a guest waits before asking for another sign-in link. */
+export const RESEND_SECONDS = 60;
+
 function emailError(error: { status?: number; code?: string; message?: string }): Error {
   const limited =
     error.status === 429 || /rate_limit/.test(error.code ?? "") || /rate limit/i.test(error.message ?? "");
   if (!limited) return error as Error;
+  // One email address can ask again after a short wait ("...only request this after 42 seconds").
+  const wait = Number(/after (\d+) seconds?/i.exec(error.message ?? "")?.[1]);
+  if (wait > 0) {
+    return new HttpError(
+      429,
+      "email_wait",
+      `We've just sent you a link. You can ask for another in ${wait} seconds.`,
+      wait,
+    );
+  }
   return new HttpError(
     429,
     "email_rate_limited",
     "We've sent a lot of sign-in emails in the last hour. Check your inbox and spam folder for the last link, or try again in a few minutes.",
+    RESEND_SECONDS,
   );
 }
 

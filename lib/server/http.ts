@@ -22,7 +22,10 @@ export function route(fn: (body: Body, req: Request) => Promise<unknown> | unkno
       return result instanceof Response ? result : Response.json(result ?? { ok: true });
     } catch (e) {
       if (e instanceof HttpError) {
-        return Response.json({ error: e.code, message: e.message }, { status: e.status });
+        return Response.json(
+          { error: e.code, message: e.message, retryAfter: e.retryAfter },
+          { status: e.status, headers: e.retryAfter ? { "retry-after": String(e.retryAfter) } : {} },
+        );
       }
       console.error(e);
       // A short code such as CONNECT_TIMEOUT helps diagnose without exposing details.

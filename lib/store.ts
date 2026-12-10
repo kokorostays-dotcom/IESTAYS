@@ -137,6 +137,8 @@ export class ApiError extends Error {
   constructor(
     public code: string,
     message: string,
+    /** Seconds before the same request may be tried again, when the server says. */
+    public retryAfter?: number,
   ) {
     super(message);
   }
@@ -154,7 +156,11 @@ export async function post<T = unknown>(path: string, body: unknown = {}): Promi
     throw new ApiError("offline", "We couldn't reach Kokoro. Check your connection and try again.");
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(data.error ?? "error", data.message ?? "Something went wrong.");
+  if (!res.ok) throw new ApiError(
+      data.error ?? "error",
+      data.message ?? "Something went wrong.",
+      typeof data.retryAfter === "number" ? data.retryAfter : undefined,
+    );
   return data as T;
 }
 

@@ -6,6 +6,8 @@ export class HttpError extends Error {
     public status: number,
     public code: string,
     message: string,
+    /** Seconds before the same request may be tried again. */
+    public retryAfter?: number,
   ) {
     super(message);
   }
