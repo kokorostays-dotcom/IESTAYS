@@ -18,8 +18,8 @@ export default function StayGate({
       <Empty
         icon="key"
         title="No stay open"
-        body="Sign in with the link we emailed you to see your booking, check-in and access."
-        action={<Button href="/login">Log in</Button>}
+        body="Find your booking with the email you booked with to see check-in and access."
+        action={<Button href="/stays">Find my booking</Button>}
       />
     );
   }

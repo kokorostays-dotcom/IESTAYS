@@ -16,5 +16,5 @@ export async function GET(req: Request) {
   } catch (e) {
     console.error(e);
   }
-  return Response.redirect(new URL(ok ? "/stays" : "/login?expired=1", url), 303);
+  return Response.redirect(new URL(ok ? "/stays" : "/stays", url), 303);
 }

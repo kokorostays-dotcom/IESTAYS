@@ -15,7 +15,7 @@ export default function AuthLinkForwarder() {
     if (/[#&]type=(invite|recovery)\b/.test(hash) && /[#&]access_token=/.test(hash)) {
       window.location.replace(`/admin/set-password${hash}`);
     } else if (/[#&]error_code=/.test(hash)) {
-      window.location.replace("/login?expired=1");
+      window.location.replace("/stays");
     } else if (pathname === "/" && /[?&]code=/.test(search)) {
       // A guest link that fell back to the home page: finish signing in.
       window.location.replace(`/api/auth/verify${search}`);

@@ -48,16 +48,16 @@ export default function Profile() {
         <Card className="mt-5">
           {sessionEmail ? (
             <>
-              <p className="text-[12px] text-muted">Signed in as</p>
+              <p className="text-[12px] text-muted">Your bookings</p>
               <p className="mt-0.5 text-[16px] font-medium [overflow-wrap:anywhere]">{sessionEmail}</p>
             </>
           ) : (
             <>
               <h2 className="font-serif text-[22px]">Have a booking?</h2>
               <p className="mt-1 mb-4 text-[14px] text-muted">
-                Log in with the email you booked with. No password needed.
+                Type the email you booked with to open your stay.
               </p>
-              <Button href="/login">Log in</Button>
+              <Button href="/stays">Find my booking</Button>
             </>
           )}
         </Card>
@@ -91,7 +91,7 @@ export default function Profile() {
         <div className="mt-6 space-y-1">
           {sessionEmail && (
             <Button variant="ghost" onClick={signOut}>
-              Sign out
+              Forget my booking on this device
             </Button>
           )}
           {process.env.NODE_ENV !== "production" && (

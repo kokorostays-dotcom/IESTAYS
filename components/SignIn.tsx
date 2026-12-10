@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button, Field } from "./ui";
 import { emailLogin } from "@/lib/store";
 
-/** Guest log-in: type the booking email and you're in. */
+/** "Find my booking": type the booking email and the stay opens. No log-in step. */
 export default function SignIn() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -21,7 +21,7 @@ export default function SignIn() {
       await emailLogin(clean);
       router.push("/stays");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "We couldn't log you in.");
+      setError(err instanceof Error ? err.message : "We couldn't find that booking.");
       setBusy(false);
     }
   }
@@ -35,9 +35,9 @@ export default function SignIn() {
         void logIn();
       }}
     >
-      <h1 className="font-serif text-[34px] leading-tight">Log in</h1>
+      <h1 className="font-serif text-[34px] leading-tight">Find my booking</h1>
       <p className="mt-2 text-[14px] leading-relaxed text-muted">
-        Enter the email you booked with to see your stay.
+        Type the email you booked with and your stay opens.
       </p>
       <div className="mt-6 space-y-4">
         <Field
@@ -54,7 +54,7 @@ export default function SignIn() {
           error={error ?? undefined}
         />
         <Button type="submit" disabled={busy}>
-          {busy ? "Logging in…" : "Log in"}
+          {busy ? "Opening…" : "Show my stay"}
         </Button>
       </div>
     </form>
