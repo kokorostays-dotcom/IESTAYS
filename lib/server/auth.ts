@@ -112,9 +112,13 @@ export const endGuestSession = () => endSession("guest");
 /** A one-time sign-in token for this email, creating the Supabase user if needed. */
 async function guestToken(email: string) {
   const admin = adminClient().auth.admin;
-  const created = await admin.createUser({ email, email_confirm: true });
-  if (created.error && created.error.code !== "email_exists") throw created.error;
-  const link = await admin.generateLink({ type: "magiclink", email });
+  // Returning guests already have an account; only create one when needed.
+  let link = await admin.generateLink({ type: "magiclink", email });
+  if (link.error) {
+    const created = await admin.createUser({ email, email_confirm: true });
+    if (created.error && created.error.code !== "email_exists") throw created.error;
+    link = await admin.generateLink({ type: "magiclink", email });
+  }
   if (link.error) throw link.error;
   return {
     hash: link.data.properties.hashed_token,
